@@ -2,20 +2,23 @@
   "name": "Citas Médicas - Sebastian",
   "short_name": "Citas Médicas",
   "description": "Registro de consultas médicas de Sebastian",
-  "start_url": ".",
+  "start_url": "/Citas-Medicas-Sebas/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#f4f7fc",
   "theme_color": "#2a7de1",
   "icons": [
     {
       "src": "icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }
