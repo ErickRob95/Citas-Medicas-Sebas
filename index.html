@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<link rel="manifest" href="manifest.json" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>📋 Citas Médicas - Sebastian</title>
+  <!-- Librerías para exportar Excel y PDF -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    /* ---- Reset y estilos base ---- */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+      background: #f4f7fc;
+      padding: 2rem 1rem;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      max-width: 1100px;
+      width: 100%;
+      background: white;
+      border-radius: 28px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08);
+      padding: 2rem 2rem 2.5rem;
+    }
+    h1 {
+      font-size: 2.2rem;
+      font-weight: 600;
+      color: #0b2b4a;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.25rem;
+    }
+    .subtitle {
+      color: #5e6f8d;
+      font-size: 1rem;
+      margin-bottom: 2rem;
+      border-left: 4px solid #2a7de1;
+      padding-left: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .sync-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.2rem 0.8rem;
+      border-radius: 40px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: #e8f5e9;
+      color: #2e7d32;
+      border: 1px solid #a5d6a7;
+      transition: all 0.3s;
+    }
+    .sync-badge.error {
+      background: #ffebee;
+      color: #c62828;
+      border-color: #ef9a9a;
+    }
+    .sync-badge.loading {
+      background: #fff8e1;
+      color: #f57f17;
+      border-color: #ffe082;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0% { opacity: 1; }
+      50% { opacity: 0.5; }
+      100% { opacity: 1; }
+    }
+
+    /* ---- Formulario en grid ---- */
+    .form-card {
+      background: #f8faff;
+      border-radius: 20px;
+      padding: 1.8rem 2rem;
+      margin-bottom: 2.5rem;
+      border: 1px solid #e6edf5;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem 2rem;
+      align-items: start;
+    }
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+    .form-group label {
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: #1f3a5f;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+    }
+    .form-group input,
+    .form-group textarea {
+      padding: 0.7rem 1rem;
+      border: 1px solid #d0ddee;
+      border-radius: 14px;
+      font-size: 1rem;
+      background: white;
+      transition: 0.2s;
+      width: 100%;
+      font-family: inherit;
+    }
+    .form-group textarea {
+      resize: vertical;
+      min-height: 70px;
+    }
+    .form-group input:focus,
+    .form-group textarea:focus {
+      outline: none;
+      border-color: #2a7de1;
+      box-shadow: 0 0 0 3px rgba(42, 125, 225, 0.2);
+    }
+
+    .medicina-group {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .medicina-input-row {
+      display: flex;
+      gap: 0.8rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .medicina-input-row input {
+      flex: 1 1 200px;
+      padding: 0.7rem 1rem;
+      border: 1px solid #d0ddee;
+      border-radius: 14px;
+      font-size: 1rem;
+      background: white;
+      transition: 0.2s;
+    }
+    .medicina-input-row input:focus {
+      outline: none;
+      border-color: #2a7de1;
+      box-shadow: 0 0 0 3px rgba(42, 125, 225, 0.2);
+    }
+    .medicina-input-row input:first-child {
+      flex: 2 1 180px;
+    }
+    .medicina-input-row input:last-child {
+      flex: 3 1 250px;
+    }
+    .btn-agregar-medicina {
+      background: #eef4fb;
+      border: 1px solid #d0ddee;
+      border-radius: 40px;
+      padding: 0.6rem 1.2rem;
+      font-weight: 600;
+      color: #1f3a5f;
+      cursor: pointer;
+      transition: 0.15s;
+      white-space: nowrap;
+      height: fit-content;
+    }
+    .btn-agregar-medicina:hover {
+      background: #d6e4f7;
+    }
+
+    .medicina-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      padding: 0.3rem 0;
+    }
+    .medicina-tag {
+      background: #e0e9f5;
+      border-radius: 40px;
+      padding: 0.3rem 0.8rem 0.3rem 1rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.9rem;
+      color: #1f3a5f;
+    }
+    .medicina-tag .med-info {
+      display: inline-block;
+      max-width: 300px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .medicina-tag .remove-med {
+      background: none;
+      border: none;
+      color: #8a9bb5;
+      cursor: pointer;
+      font-size: 1.1rem;
+      padding: 0 0.2rem;
+      line-height: 1;
+      transition: 0.15s;
+      flex-shrink: 0;
+    }
+    .medicina-tag .remove-med:hover {
+      color: #b33232;
+      transform: scale(1.2);
+    }
+
+    .btn-guardar-wrapper {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 0.2rem;
+    }
+    .btn {
+      background: #2a7de1;
+      color: white;
+      border: none;
+      padding: 0.7rem 2rem;
+      border-radius: 40px;
+      font-weight: 600;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .btn:hover {
+      background: #1b5fb0;
+      transform: scale(1.02);
+    }
+    .btn-excel {
+      background: #1d6f42;
+    }
+    .btn-excel:hover {
+      background: #145530;
+    }
+    .btn-pdf {
+      background: #c62828;
+    }
+    .btn-pdf:hover {
+      background: #9e1e1e;
+    }
+
+    /* ---- Buscador y exportación ---- */
+    .search-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      margin-bottom: 0.8rem;
+      flex-wrap: wrap;
+    }
+    .search-bar input {
+      flex: 1 1 250px;
+      padding: 0.7rem 1rem 0.7rem 2.6rem;
+      border: 1px solid #d0ddee;
+      border-radius: 40px;
+      font-size: 1rem;
+      background: white url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="%238896b0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>') no-repeat 1rem center;
+      background-size: 1.2rem;
+      transition: 0.2s;
+    }
+    .search-bar input:focus {
+      outline: none;
+      border-color: #2a7de1;
+      box-shadow: 0 0 0 3px rgba(42, 125, 225, 0.15);
+    }
+    .search-bar .btn-limpiar {
+      background: transparent;
+      border: 1px solid #d0ddee;
+      border-radius: 40px;
+      padding: 0.5rem 1.2rem;
+      color: #5e6f8d;
+      cursor: pointer;
+      font-weight: 500;
+      transition: 0.15s;
+    }
+    .search-bar .btn-limpiar:hover {
+      background: #f0f4fa;
+    }
+    .search-bar .result-count {
+      font-size: 0.9rem;
+      color: #5e6f8d;
+      margin-left: auto;
+    }
+
+    .export-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.5rem;
+      padding: 0.5rem 0;
+      border-top: 1px solid #e6edf5;
+      border-bottom: 1px solid #e6edf5;
+    }
+    .export-bar span {
+      font-weight: 500;
+      color: #1f3a5f;
+      margin-right: 0.5rem;
+    }
+    .export-bar .btn {
+      padding: 0.4rem 1.2rem;
+      font-size: 0.9rem;
+    }
+
+    /* ---- Tabla ---- */
+    .table-wrapper {
+      overflow-x: auto;
+      border-radius: 18px;
+      border: 1px solid #e6edf5;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th {
+      background: #f0f6fe;
+      color: #1f3a5f;
+      font-weight: 600;
+      padding: 0.8rem 0.8rem;
+      text-align: left;
+      border-bottom: 2px solid #dbe3ef;
+    }
+    td {
+      padding: 0.7rem 0.8rem;
+      border-bottom: 1px solid #eaeef6;
+      vertical-align: middle;
+    }
+    .acciones {
+      display: flex;
+      gap: 0.3rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .btn-small {
+      padding: 0.2rem 0.8rem;
+      font-size: 0.75rem;
+      border-radius: 30px;
+      border: none;
+      cursor: pointer;
+      font-weight: 500;
+      transition: 0.15s;
+    }
+    .btn-editar {
+      background: #eef4fb;
+      color: #1f3a5f;
+    }
+    .btn-editar:hover {
+      background: #d6e4f7;
+    }
+    .btn-eliminar {
+      background: #fee9e9;
+      color: #b33232;
+    }
+    .btn-eliminar:hover {
+      background: #fcd5d5;
+    }
+
+    .empty-message {
+      text-align: center;
+      color: #8896b0;
+      padding: 2.5rem 1rem;
+      font-style: italic;
+    }
+    .medicina-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.3rem;
+    }
+    .medicina-chip {
+      background: #eef4fb;
+      border-radius: 20px;
+      padding: 0.15rem 0.7rem;
+      font-size: 0.75rem;
+      color: #1f3a5f;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.2rem;
+    }
+    .medicina-chip .med-nombre {
+      font-weight: 500;
+    }
+    .medicina-chip .med-presc-chip {
+      color: #4a6a8a;
+      font-style: italic;
+      font-size: 0.7rem;
+    }
+
+    /* Para truncar el texto de detalles */
+    .detalles-cell {
+      max-width: 180px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+      cursor: default;
+    }
+    .detalles-cell:hover {
+      white-space: normal;
+      overflow: visible;
+      background: white;
+      position: relative;
+      z-index: 10;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      padding: 0.3rem;
+      border-radius: 6px;
+      max-width: 300px;
+    }
+
+    /* ---- Estadísticas ---- */
+    .stats {
+      display: flex;
+      gap: 2rem;
+      margin-top: 1.8rem;
+      flex-wrap: wrap;
+      background: #f8faff;
+      padding: 1.2rem 2rem;
+      border-radius: 30px;
+      border: 1px solid #e6edf5;
+    }
+    .stats span {
+      font-weight: 500;
+      color: #1f3a5f;
+    }
+    .stats strong {
+      font-weight: 700;
+      color: #0b2b4a;
+    }
+
+    /* ---- Responsive ---- */
+    @media (max-width: 700px) {
+      .container { padding: 1.5rem 1rem; }
+      .form-card { padding: 1.5rem 1rem; grid-template-columns: 1fr; gap: 1rem; }
+      .medicina-group { grid-column: 1; }
+      .btn-guardar-wrapper { grid-column: 1; justify-content: stretch; }
+      .btn-guardar-wrapper .btn { width: 100%; justify-content: center; }
+      .medicina-input-row { flex-direction: column; align-items: stretch; }
+      .medicina-input-row input { flex: 1 1 auto !important; }
+      .btn-agregar-medicina { align-self: stretch; text-align: center; }
+      th, td { padding: 0.5rem 0.4rem; font-size: 0.75rem; }
+      .stats { flex-direction: column; gap: 0.5rem; padding: 1rem 1.2rem; }
+      .search-bar { flex-direction: column; align-items: stretch; }
+      .search-bar .result-count { margin-left: 0; text-align: right; }
+      .export-bar { justify-content: center; }
+      .medicina-tag .med-info { max-width: 180px; }
+      .subtitle { flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+      .detalles-cell { max-width: 100px; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <h1>📋 Citas médicas</h1>
+  <div class="subtitle">
+    <span>Registro de consultas de Sebastián</span>
+    <span class="sync-badge" id="syncStatus">🟢 Sincronizado</span>
+  </div>
+
+  <!-- FORMULARIO -->
+  <form id="formCita" class="form-card">
+    <div class="form-group">
+      <label for="fecha">📅 Fecha</label>
+      <input type="date" id="fecha" required />
+    </div>
+    <div class="form-group">
+      <label for="centro">🏥 Centro médico</label>
+      <input type="text" id="centro" placeholder="Ej. Clínica San Pablo" required />
+    </div>
+
+    <!-- NUEVO: Motivo de la cita -->
+    <div class="form-group">
+      <label for="motivo">📌 Motivo de la cita</label>
+      <input type="text" id="motivo" placeholder="Ej. Control pediátrico" />
+    </div>
+    <!-- NUEVO: Detalles (textarea) -->
+    <div class="form-group">
+      <label for="detalles">📝 Detalles indicados</label>
+      <textarea id="detalles" rows="3" placeholder="Indicaciones, recomendaciones, etc."></textarea>
+    </div>
+
+    <div class="medicina-group">
+      <label>💊 Medicinas recetadas</label>
+      <div class="medicina-input-row">
+        <input type="text" id="medNombre" placeholder="Nombre (ej. Amoxicilina)" />
+        <input type="text" id="medPresc" placeholder="Prescripción (ej. 500mg c/8h x 7 días)" />
+        <button type="button" class="btn-agregar-medicina" id="btnAgregarMedicina">➕ Agregar</button>
+      </div>
+      <div class="medicina-tags" id="medicinaTags"></div>
+    </div>
+
+    <div class="btn-guardar-wrapper">
+      <button type="submit" class="btn" id="btnGuardar">➕ Guardar cita</button>
+    </div>
+  </form>
+
+  <!-- BUSCADOR -->
+  <div class="search-bar">
+    <input type="text" id="buscador" placeholder="🔍 Buscar por centro, fecha, motivo o detalles..." />
+    <button type="button" class="btn-limpiar" id="btnLimpiarBusqueda">✕ Limpiar</button>
+    <span class="result-count" id="resultadoContador">Mostrando <strong>0</strong> de <strong>0</strong></span>
+  </div>
+
+  <!-- EXPORTACIÓN -->
+  <div class="export-bar">
+    <span>📤 Exportar datos:</span>
+    <button type="button" class="btn btn-excel" id="btnExportarExcel">📊 Excel</button>
+    <button type="button" class="btn btn-pdf" id="btnExportarPDF">📄 PDF</button>
+  </div>
+
+  <!-- TABLA -->
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Centro</th>
+          <th>Motivo</th>
+          <th>Detalles</th>
+          <th>Medicinas</th>
+          <th style="text-align:center;">Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tablaCitas"></tbody>
+    </table>
+  </div>
+
+  <!-- ESTADÍSTICAS -->
+  <div class="stats" id="stats">
+    <span>📌 Total citas: <strong id="totalCitas">0</strong></span>
+    <span>🏷️ Último registro: <strong id="ultimoRegistro">—</strong></span>
+  </div>
+
+</div>
+
+<script>
+  (function() {
+    // ═══════════════════════════════════════════════════════════════
+    //  🔧 CAMBIA ESTA URL POR LA DE TU GOOGLE APPS SCRIPT
+    // ═══════════════════════════════════════════════════════════════
+    const API_URL = 'https://script.google.com/macros/s/AKfycbziZNTlCdEBXc8N5gQWSszLHMa2pkpHS9OX1bvgjoDG5slT3OAVRLvA0NMmKUUi5Mhd/exec';
+
+    // ---- Elementos DOM ----
+    const form = document.getElementById('formCita');
+    const fechaInput = document.getElementById('fecha');
+    const centroInput = document.getElementById('centro');
+    const motivoInput = document.getElementById('motivo');
+    const detallesInput = document.getElementById('detalles');
+    const medNombreInput = document.getElementById('medNombre');
+    const medPrescInput = document.getElementById('medPresc');
+    const btnAgregarMedicina = document.getElementById('btnAgregarMedicina');
+    const medicinaTags = document.getElementById('medicinaTags');
+    const btnGuardar = document.getElementById('btnGuardar');
+    const tablaBody = document.getElementById('tablaCitas');
+    const totalCitasSpan = document.getElementById('totalCitas');
+    const ultimoRegistroSpan = document.getElementById('ultimoRegistro');
+    const buscadorInput = document.getElementById('buscador');
+    const btnLimpiarBusqueda = document.getElementById('btnLimpiarBusqueda');
+    const resultadoContador = document.getElementById('resultadoContador');
+    const btnExportarExcel = document.getElementById('btnExportarExcel');
+    const btnExportarPDF = document.getElementById('btnExportarPDF');
+    const syncStatus = document.getElementById('syncStatus');
+
+    // ---- Estado ----
+    let citas = [];
+    let editandoId = null;
+    let filtroActual = '';
+    let medicinasTemp = [];
+
+    // ═══════════════════════════════════════════════════════════════
+    //  🛠️ FUNCIÓN PARA NORMALIZAR FECHAS
+    // ═══════════════════════════════════════════════════════════════
+    function normalizarFecha(fecha) {
+      if (!fecha) return '';
+      let d;
+      if (typeof fecha === 'string') {
+        d = new Date(fecha);
+        if (isNaN(d.getTime())) {
+          const parts = fecha.split('-');
+          if (parts.length === 3 && parts[0].length === 4) {
+            return fecha;
+          }
+          return '';
+        }
+      } else if (fecha instanceof Date) {
+        d = fecha;
+      } else {
+        return '';
+      }
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  🔌 COMUNICACIÓN CON GOOGLE SHEETS (API)
+    // ═══════════════════════════════════════════════════════════════
+
+    function setSyncStatus(estado) {
+      syncStatus.className = 'sync-badge';
+      if (estado === 'ok') {
+        syncStatus.innerHTML = '🟢 Sincronizado';
+      } else if (estado === 'error') {
+        syncStatus.classList.add('error');
+        syncStatus.innerHTML = '🔴 Error de conexión';
+      } else if (estado === 'loading') {
+        syncStatus.classList.add('loading');
+        syncStatus.innerHTML = '⏳ Sincronizando...';
+      }
+    }
+
+    async function leerDatos() {
+      setSyncStatus('loading');
+      try {
+        const response = await fetch(`${API_URL}?action=leer`);
+        if (!response.ok) throw new Error('Error HTTP: ' + response.status);
+        const data = await response.json();
+        citas = data.map(c => ({
+          ...c,
+          id: Number(c.id),
+          fecha: normalizarFecha(c.fecha),
+          motivo: c.motivo || '',
+          detalles: c.detalles || ''
+        }));
+        citas.sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+        renderizarTabla();
+        actualizarEstadisticas();
+        setSyncStatus('ok');
+      } catch (error) {
+        console.error('Error al leer datos:', error);
+        setSyncStatus('error');
+        alert('No se pudo conectar con Google Sheets. Revisa tu conexión o la URL.');
+        citas = [
+          { id: 1, fecha: '2026-01-15', centro: 'Centro Pediátrico ABC', motivo: 'Control', detalles: 'Peso y talla', medicina: [{ nombre: 'Paracetamol jarabe', prescripcion: '5ml c/6h por 3 días' }] }
+        ];
+        renderizarTabla();
+        actualizarEstadisticas();
+      }
+    }
+
+    async function guardarEnAPI(cita) {
+      setSyncStatus('loading');
+      try {
+        const params = new URLSearchParams();
+        params.append('action', 'guardar');
+        params.append('datos', JSON.stringify(cita));
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          body: params
+        });
+        const text = await response.text();
+        if (text !== 'OK') throw new Error(text);
+        setSyncStatus('ok');
+        return true;
+      } catch (error) {
+        console.error('Error al guardar:', error);
+        setSyncStatus('error');
+        alert('Error al guardar en Google Sheets.');
+        return false;
+      }
+    }
+
+    async function eliminarEnAPI(id) {
+      setSyncStatus('loading');
+      try {
+        const params = new URLSearchParams();
+        params.append('action', 'eliminar');
+        params.append('id', id);
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          body: params
+        });
+        const text = await response.text();
+        if (text !== 'OK') throw new Error(text);
+        setSyncStatus('ok');
+        return true;
+      } catch (error) {
+        console.error('Error al eliminar:', error);
+        setSyncStatus('error');
+        alert('Error al eliminar en Google Sheets.');
+        return false;
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  🖥️ FUNCIONES DE RENDERIZADO Y UTILIDADES
+    // ═══════════════════════════════════════════════════════════════
+
+    function escapeHTML(texto) {
+      if (!texto) return '';
+      const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+      return texto.replace(/[&<>"']/g, m => map[m]);
+    }
+
+    function formatearFechaParaMostrar(fecha) {
+      if (!fecha) return '';
+      const partes = fecha.split('-');
+      if (partes.length === 3) {
+        return `${partes[2]}/${partes[1]}/${partes[0]}`;
+      }
+      return fecha;
+    }
+
+    function getCitasFiltradas() {
+      const texto = filtroActual.trim().toLowerCase();
+      if (!texto) return citas;
+      return citas.filter(cita => {
+        const fechaFormateada = formatearFechaParaMostrar(cita.fecha);
+        const centro = cita.centro ? cita.centro.toLowerCase() : '';
+        const motivo = cita.motivo ? cita.motivo.toLowerCase() : '';
+        const detalles = cita.detalles ? cita.detalles.toLowerCase() : '';
+        const medicinasStr = (cita.medicina || [])
+          .map(m => `${m.nombre} ${m.prescripcion}`)
+          .join(' ')
+          .toLowerCase();
+        return fechaFormateada.includes(texto) || centro.includes(texto) || motivo.includes(texto) || detalles.includes(texto) || medicinasStr.includes(texto);
+      });
+    }
+
+    function renderizarTabla() {
+      const citasFiltradas = getCitasFiltradas();
+      if (citasFiltradas.length === 0) {
+        tablaBody.innerHTML = `<tr><td colspan="6" class="empty-message">📭 No hay citas que coincidan con tu búsqueda.</td></tr>`;
+      } else {
+        let html = '';
+        citasFiltradas.forEach(cita => {
+          const fechaFormateada = formatearFechaParaMostrar(cita.fecha);
+          const medicinasHtml = (cita.medicina || [])
+            .map(m => `
+              <span class="medicina-chip">
+                <span class="med-nombre">${escapeHTML(m.nombre)}</span>
+                ${m.prescripcion ? `<span class="med-presc-chip">(${escapeHTML(m.prescripcion)})</span>` : ''}
+              </span>
+            `)
+            .join(' ');
+          html += `
+            <tr>
+              <td><strong>${fechaFormateada}</strong></td>
+              <td>${escapeHTML(cita.centro)}</td>
+              <td>${escapeHTML(cita.motivo)}</td>
+              <td><span class="detalles-cell" title="${escapeHTML(cita.detalles)}">${escapeHTML(cita.detalles)}</span></td>
+              <td><div class="medicina-list">${medicinasHtml}</div></td>
+              <td>
+                <div class="acciones">
+                  <button class="btn-small btn-editar" data-id="${cita.id}">✎ Editar</button>
+                  <button class="btn-small btn-eliminar" data-id="${cita.id}">🗑 Eliminar</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        });
+        tablaBody.innerHTML = html;
+        tablaBody.querySelectorAll('.btn-editar').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = Number(btn.dataset.id);
+            iniciarEdicion(id);
+          });
+        });
+        tablaBody.querySelectorAll('.btn-eliminar').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = Number(btn.dataset.id);
+            eliminarCita(id);
+          });
+        });
+      }
+      const total = citas.length;
+      const filtrados = citasFiltradas.length;
+      resultadoContador.innerHTML = `Mostrando <strong>${filtrados}</strong> de <strong>${total}</strong>`;
+    }
+
+    function actualizarEstadisticas() {
+      totalCitasSpan.textContent = citas.length;
+      if (citas.length > 0) {
+        const ultima = citas[0];
+        const fecha = formatearFechaParaMostrar(ultima.fecha);
+        ultimoRegistroSpan.textContent = `${fecha} · ${escapeHTML(ultima.centro)}`;
+      } else {
+        ultimoRegistroSpan.textContent = '—';
+      }
+    }
+
+    function renderMedicinasTemp() {
+      medicinaTags.innerHTML = medicinasTemp.map((med, index) => {
+        const texto = med.prescripcion ? `${escapeHTML(med.nombre)}: ${escapeHTML(med.prescripcion)}` : escapeHTML(med.nombre);
+        return `
+          <span class="medicina-tag">
+            <span class="med-info">${texto}</span>
+            <button type="button" class="remove-med" data-index="${index}">✕</button>
+          </span>
+        `;
+      }).join('');
+      medicinaTags.querySelectorAll('.remove-med').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.dataset.index);
+          medicinasTemp.splice(idx, 1);
+          renderMedicinasTemp();
+        });
+      });
+    }
+
+    function setFechaHoy() {
+      const hoy = new Date();
+      const year = hoy.getFullYear();
+      const month = String(hoy.getMonth() + 1).padStart(2, '0');
+      const day = String(hoy.getDate()).padStart(2, '0');
+      fechaInput.value = `${year}-${month}-${day}`;
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  📝 CRUD: AGREGAR, EDITAR, ELIMINAR
+    // ═══════════════════════════════════════════════════════════════
+
+    function agregarMedicina() {
+      const nombre = medNombreInput.value.trim();
+      const prescripcion = medPrescInput.value.trim();
+      if (!nombre) {
+        alert('Escribe el nombre de la medicina.');
+        return;
+      }
+      const existe = medicinasTemp.some(m => m.nombre === nombre && m.prescripcion === prescripcion);
+      if (existe) {
+        alert('Esta medicina con esa prescripción ya está en la lista.');
+        return;
+      }
+      medicinasTemp.push({ nombre, prescripcion });
+      medNombreInput.value = '';
+      medPrescInput.value = '';
+      renderMedicinasTemp();
+      medNombreInput.focus();
+    }
+
+    async function guardarCita(event) {
+      event.preventDefault();
+      const fecha = fechaInput.value.trim();
+      const centro = centroInput.value.trim();
+      const motivo = motivoInput.value.trim();
+      const detalles = detallesInput.value.trim();
+
+      if (!fecha || !centro) {
+        alert('Por favor, completa la fecha y el centro médico.');
+        return;
+      }
+      if (medicinasTemp.length === 0) {
+        alert('Debes agregar al menos una medicina.');
+        return;
+      }
+
+      let citaGuardar;
+      if (editandoId !== null) {
+        const index = citas.findIndex(c => c.id === editandoId);
+        if (index !== -1) {
+          citaGuardar = { ...citas[index], fecha, centro, motivo, detalles, medicina: medicinasTemp.map(m => ({ ...m })) };
+          const ok = await guardarEnAPI(citaGuardar);
+          if (!ok) return;
+          citas[index] = citaGuardar;
+          editandoId = null;
+          btnGuardar.textContent = '➕ Guardar cita';
+        }
+      } else {
+        const nuevaCita = {
+          id: Date.now() + Math.random(),
+          fecha,
+          centro,
+          motivo,
+          detalles,
+          medicina: medicinasTemp.map(m => ({ ...m }))
+        };
+        const ok = await guardarEnAPI(nuevaCita);
+        if (!ok) return;
+        citas.push(nuevaCita);
+      }
+
+      citas.sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+      renderizarTabla();
+      actualizarEstadisticas();
+      form.reset();
+      medicinasTemp = [];
+      renderMedicinasTemp();
+      setFechaHoy();
+      buscadorInput.value = '';
+      filtroActual = '';
+      renderizarTabla();
+    }
+
+    function iniciarEdicion(id) {
+      const cita = citas.find(c => c.id === id);
+      if (!cita) return;
+      editandoId = id;
+      fechaInput.value = cita.fecha || '';
+      centroInput.value = cita.centro || '';
+      motivoInput.value = cita.motivo || '';
+      detallesInput.value = cita.detalles || '';
+      medicinasTemp = (cita.medicina || []).map(m => ({ nombre: m.nombre || '', prescripcion: m.prescripcion || '' }));
+      renderMedicinasTemp();
+      btnGuardar.textContent = '✏️ Actualizar cita';
+      form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      fechaInput.focus();
+    }
+
+    async function eliminarCita(id) {
+      if (!confirm('¿Eliminar esta cita permanentemente?')) return;
+      const ok = await eliminarEnAPI(id);
+      if (!ok) return;
+      citas = citas.filter(c => c.id !== id);
+      renderizarTabla();
+      actualizarEstadisticas();
+      if (editandoId === id) {
+        editandoId = null;
+        btnGuardar.textContent = '➕ Guardar cita';
+        form.reset();
+        medicinasTemp = [];
+        renderMedicinasTemp();
+        setFechaHoy();
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  🔍 FILTRO Y BÚSQUEDA
+    // ═══════════════════════════════════════════════════════════════
+
+    function aplicarFiltro() {
+      filtroActual = buscadorInput.value;
+      renderizarTabla();
+    }
+
+    function limpiarBusqueda() {
+      buscadorInput.value = '';
+      filtroActual = '';
+      renderizarTabla();
+      buscadorInput.focus();
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  📤 EXPORTAR A EXCEL Y PDF
+    // ═══════════════════════════════════════════════════════════════
+
+    function exportarExcel() {
+      if (citas.length === 0) {
+        alert('No hay citas para exportar.');
+        return;
+      }
+      const datos = citas.map(c => {
+        const fechaFormateada = formatearFechaParaMostrar(c.fecha);
+        const medicinasTexto = (c.medicina || [])
+          .map(m => m.prescripcion ? `${m.nombre} (${m.prescripcion})` : m.nombre)
+          .join('; ');
+        return {
+          Fecha: fechaFormateada,
+          'Centro médico': c.centro || '',
+          Motivo: c.motivo || '',
+          Detalles: c.detalles || '',
+          Medicinas: medicinasTexto
+        };
+      });
+      const ws = XLSX.utils.json_to_sheet(datos);
+      ws['!cols'] = [{ wch: 15 }, { wch: 25 }, { wch: 20 }, { wch: 40 }, { wch: 40 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Citas');
+      XLSX.writeFile(wb, `Citas_Medicas_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+
+    function exportarPDF() {
+      if (citas.length === 0) {
+        alert('No hay citas para exportar.');
+        return;
+      }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF('landscape', 'mm', 'a4');
+      doc.setFontSize(18);
+      doc.text('Listado de Citas Médicas', 14, 22);
+      doc.setFontSize(10);
+      doc.text(`Generado: ${new Date().toLocaleString()}`, 14, 30);
+
+      const filas = citas.map(c => {
+        const fechaFormateada = formatearFechaParaMostrar(c.fecha);
+        const medicinasTexto = (c.medicina || [])
+          .map(m => m.prescripcion ? `${m.nombre} (${m.prescripcion})` : m.nombre)
+          .join('\n');
+        return [fechaFormateada, c.centro || '', c.motivo || '', c.detalles || '', medicinasTexto];
+      });
+
+      doc.autoTable({
+        head: [['Fecha', 'Centro', 'Motivo', 'Detalles', 'Medicinas']],
+        body: filas,
+        startY: 35,
+        styles: { fontSize: 7, cellPadding: 1.5 },
+        headStyles: { fillColor: [41, 128, 185], textColor: 255, fontSize: 8, halign: 'center' },
+        columnStyles: {
+          0: { cellWidth: 25, halign: 'center' },
+          1: { cellWidth: 40 },
+          2: { cellWidth: 30 },
+          3: { cellWidth: 50 },
+          4: { cellWidth: 'auto' }
+        },
+        didDrawCell: function(data) {
+          if (data.column.index === 4 && data.cell.raw && typeof data.cell.raw === 'string') {
+            data.cell.text = data.cell.raw.split('\n');
+          }
+        }
+      });
+      doc.save(`Citas_Medicas_${new Date().toISOString().slice(0,10)}.pdf`);
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  🎯 EVENTOS E INICIALIZACIÓN
+    // ═══════════════════════════════════════════════════════════════
+
+    form.addEventListener('submit', guardarCita);
+    btnAgregarMedicina.addEventListener('click', agregarMedicina);
+    medNombreInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); agregarMedicina(); } });
+    medPrescInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); agregarMedicina(); } });
+    buscadorInput.addEventListener('input', aplicarFiltro);
+    btnLimpiarBusqueda.addEventListener('click', limpiarBusqueda);
+    btnExportarExcel.addEventListener('click', exportarExcel);
+    btnExportarPDF.addEventListener('click', exportarPDF);
+
+    // Inicializar
+    setFechaHoy();
+    medicinasTemp = [];
+    renderMedicinasTemp();
+    leerDatos();
+
+    console.log('✅ App con motivo y detalles lista.');
+  })();
+</script>
+<script>
+  // Registrar el Service Worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js')
+      .then(registration => {
+        console.log('Service Worker registrado con éxito:', registration);
+      })
+      .catch(error => {
+        console.error('Error al registrar el Service Worker:', error);
+      });
+  }
+</script>
+</body>
+</html>
